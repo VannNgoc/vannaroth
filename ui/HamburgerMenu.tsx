@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { ExternalLinkIcon } from "./ExternalLinkIcon";
+import { NavLink } from "./NavLink";
 
-type NavLink = { href: string; label: string; external?: boolean };
+type NavItem = { href: string; label: string; external?: boolean };
 
-export function HamburgerMenu({ navLinks }: { navLinks: NavLink[] }) {
+export function HamburgerMenu({ navLinks }: { navLinks: NavItem[] }) {
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -65,16 +65,16 @@ export function HamburgerMenu({ navLinks }: { navLinks: NavLink[] }) {
                     bg-background p-2 shadow-lg z-20 flex flex-col"
                 >
                     {navLinks.map((link) => (
-                        <Link
+                        <NavLink
                             key={link.href}
                             href={link.href}
                             onClick={() => setOpen(false)}
                             {...(link.external && { target: "_blank", rel: "noopener noreferrer" })}
-                            className="flex items-center gap-1.5 rounded-md px-3 py-2.5 text-[15px] hover:bg-zinc-100 hover:no-underline active:bg-zinc-200"
+                            className="flex items-center gap-1.5 rounded-md px-3 py-2.5 text-[15px] hover:bg-zinc-100 hover:no-underline active:bg-zinc-200 aria-[current=page]:bg-green-50"
                         >
                             {link.label}
                             {link.external && <ExternalLinkIcon />}
-                        </Link>
+                        </NavLink>
                     ))}
                     <a
                         className="btn-primary mt-2 justify-center"

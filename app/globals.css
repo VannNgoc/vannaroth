@@ -24,6 +24,10 @@
   html {
     @apply font-sans bg-background text-foreground;
   }
+  /* Keep the page still behind a full-screen dialog */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
 
   /* Visible keyboard focus for every interactive element */
   a:focus-visible,

@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Has its own lint setup
+    "studio/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
