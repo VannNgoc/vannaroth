@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default async function GalleryPage() {
     const photos = await getPhotos();
     return (
-        <main className="mx-auto w-full max-w-6xl px-4 py-16 md:py-20">
+        <main className="mx-auto w-full max-w-6xl px-4 py-8 md:py-8">
             <h2 className="text-base text-green-800">Through my lens</h2>
             <h1 className="leading-none">Gallery</h1>
             <p className="mt-4 max-w-[65ch] text-zinc-600">
