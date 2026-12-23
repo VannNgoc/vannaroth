@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils";
 import { PhotoImage } from "./PhotoImage";
 
 const SWIPE_DISTANCE = 50;
+/** How far the details sheet must be dragged down to close it */
+const SHEET_DISMISS_DISTANCE = 80;
+/** A quick flick closes it sooner, in pixels per millisecond */
+const SHEET_DISMISS_SPEED = 0.5;
 
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -73,6 +77,8 @@ function ViewerContent({ photos, photo, index, onShow, onClose }: ContentProps) 
     const [detailsOpen, setDetailsOpen] = useState(false);
     const touchStart = useRef<{ x: number; y: number } | null>(null);
     const currentThumb = useRef<HTMLButtonElement>(null);
+    const sheetRef = useRef<HTMLDivElement>(null);
+    const [sheetDrag, setSheetDrag] = useState<number | null>(null);
 
     const hasSiblings = photos.length > 1;
     const previous = photos[(index - 1 + photos.length) % photos.length];
@@ -113,6 +119,51 @@ function ViewerContent({ photos, photo, index, onShow, onClose }: ContentProps) 
     ].filter((setting) => setting.value);
     const details = [{ label: "Date", value: date }, ...settings].filter((detail) => detail.value);
     const showSheet = detailsOpen && details.length > 0;
+
+    // Dragging the sheet down moves all of it and closes it when let go far enough.
+    // Native listeners, because React's touchmove can't stop the page from scrolling.
+    useEffect(() => {
+        const sheet = sheetRef.current;
+        if (!showSheet || !sheet) return;
+        let start: { y: number; time: number } | null = null;
+        let offset = 0;
+
+        function handleStart(e: TouchEvent) {
+            offset = 0;
+            // Only when the details are scrolled to the top, so long details still scroll
+            start = e.touches.length === 1 && sheet!.scrollTop <= 0 ? { y: e.touches[0].clientY, time: e.timeStamp } : null;
+        }
+        function handleMove(e: TouchEvent) {
+            if (!start) return;
+            const distance = e.touches[0].clientY - start.y;
+            if (offset === 0 && distance <= 0) {
+                start = null; // Scrolling the details up, not dragging the sheet
+                return;
+            }
+            e.preventDefault();
+            offset = Math.max(0, distance);
+            setSheetDrag(offset);
+        }
+        function handleEnd(e: TouchEvent) {
+            if (!start) return;
+            const speed = offset / Math.max(1, e.timeStamp - start.time);
+            const dismiss = e.type === "touchend" && (offset > SHEET_DISMISS_DISTANCE || (offset > 20 && speed > SHEET_DISMISS_SPEED));
+            start = null;
+            setSheetDrag(null);
+            if (dismiss) setDetailsOpen(false);
+        }
+
+        sheet.addEventListener("touchstart", handleStart, { passive: true });
+        sheet.addEventListener("touchmove", handleMove, { passive: false });
+        sheet.addEventListener("touchend", handleEnd);
+        sheet.addEventListener("touchcancel", handleEnd);
+        return () => {
+            sheet.removeEventListener("touchstart", handleStart);
+            sheet.removeEventListener("touchmove", handleMove);
+            sheet.removeEventListener("touchend", handleEnd);
+            sheet.removeEventListener("touchcancel", handleEnd);
+        };
+    }, [showSheet]);
 
     return (
         <div className="flex h-full flex-col gap-4 pt-4 md:gap-5 md:py-6">
@@ -157,6 +208,8 @@ function ViewerContent({ photos, photo, index, onShow, onClose }: ContentProps) 
                         <PhotoImage
                             className="absolute! rounded-lg opacity-40 md:hidden"
                             decorative
+                            // A new element per photo, so a slow download never shows the last photo here
+                            key={previous.slug}
                             photo={previous}
                             sizes="84vw"
                             style={{ width: fitWidth(previous), right: `calc(50% + ${fitWidth(photo)} / 2 + 12px)` }}
@@ -167,6 +220,7 @@ function ViewerContent({ photos, photo, index, onShow, onClose }: ContentProps) 
                         <PhotoImage
                             className="absolute! rounded-lg opacity-40 md:hidden"
                             decorative
+                            key={next.slug}
                             photo={next}
                             sizes="84vw"
                             style={{ width: fitWidth(next), left: `calc(50% + ${fitWidth(photo)} / 2 + 12px)` }}
@@ -184,8 +238,12 @@ function ViewerContent({ photos, photo, index, onShow, onClose }: ContentProps) 
             <div
                 className={cn(
                     "flex shrink-0 flex-col pb-[max(2rem,env(safe-area-inset-bottom))] md:hidden",
-                    showSheet ? "max-h-[60dvh] overflow-y-auto rounded-t-2xl bg-background px-6 text-foreground" : "px-8",
+                    showSheet ? "max-h-[60dvh] overflow-y-auto overscroll-y-none rounded-t-2xl bg-background px-6 text-foreground" : "px-8",
+                    // Springs back when let go, but follows the finger exactly while dragging
+                    showSheet && sheetDrag === null && "transition-transform duration-300 ease-out motion-reduce:transition-none",
                 )}
+                ref={sheetRef}
+                style={showSheet && sheetDrag ? { transform: `translateY(${sheetDrag}px)` } : undefined}
             >
                 {details.length > 0 && (
                     <button

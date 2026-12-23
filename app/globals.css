@@ -80,3 +80,22 @@
 
 
 }
+
+/* Gallery photos rise into place as they scroll into view. Browsers without
+   scroll-driven animations, and visitors who prefer less motion, see them as normal. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}

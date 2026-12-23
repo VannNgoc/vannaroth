@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import type { Photo } from "@/lib/photos";
 import { cn } from "@/lib/utils";
 import { PhotoImage } from "./PhotoImage";
@@ -8,6 +8,8 @@ import { PhotoViewer } from "./PhotoViewer";
 
 const ALL = "All";
 const PAGE_SIZE = 12;
+/** How far below the screen to start loading the next photos */
+const PRELOAD_DISTANCE = "800px";
 
 /** Adds each photo to the shortest column, so loading more never moves earlier ones */
 function toColumns(photos: Photo[], count: number) {
@@ -30,6 +32,24 @@ export function Gallery({ photos }: { photos: Photo[] }) {
     const filters = [ALL, ...new Set(photos.flatMap((photo) => photo.tags))];
     const filtered = filter === ALL ? photos : photos.filter((photo) => photo.tags.includes(filter));
     const visible = filtered.slice(0, limit);
+
+    const hasMore = visible.length < filtered.length;
+    const loadMoreRef = useRef<HTMLDivElement>(null);
+
+    // Loads the next photos before the visitor reaches the end. Runs again after
+    // each batch, so it keeps going while the end is still within reach.
+    useEffect(() => {
+        const target = loadMoreRef.current;
+        if (!hasMore || !target) return;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) setLimit((current) => current + PAGE_SIZE);
+            },
+            { rootMargin: `0px 0px ${PRELOAD_DISTANCE}` },
+        );
+        observer.observe(target);
+        return () => observer.disconnect();
+    }, [hasMore, visible.length]);
 
     const countLabel = `${filtered.length} ${filtered.length === 1 ? "photo" : "photos"}`;
 
@@ -88,8 +108,9 @@ export function Gallery({ photos }: { photos: Photo[] }) {
             <Columns className="flex gap-3 md:hidden" columns={toColumns(visible, 2)} onOpen={openPhoto} />
             <Columns className="hidden gap-6 md:flex" columns={toColumns(visible, 3)} onOpen={openPhoto} />
 
-            {visible.length < filtered.length && (
-                <div className="mt-14 flex justify-center">
+            {/* Loads automatically. The button is for keyboards and browsers that don't scroll it into range. */}
+            {hasMore && (
+                <div className="mt-14 flex justify-center" ref={loadMoreRef}>
                     <button className="btn-secondary" onClick={() => setLimit(limit + PAGE_SIZE)} type="button">
                         Load more photos
                     </button>
@@ -113,13 +134,13 @@ function Columns({ className, columns, onOpen }: ColumnsProps) {
                     {column.map((photo) => (
                         <button
                             aria-haspopup="dialog"
-                            className="group w-full cursor-pointer text-left"
+                            className="group reveal w-full cursor-pointer text-left"
                             key={photo.slug}
                             onClick={() => onOpen(photo)}
                             type="button"
                         >
                             <PhotoImage
-                                className="rounded-lg transition group-hover:brightness-95"
+                                className="rounded-lg transition duration-300 group-hover:brightness-95"
                                 photo={photo}
                                 sizes="(min-width: 1152px) 368px, (min-width: 768px) 33vw, 50vw"
                             />
